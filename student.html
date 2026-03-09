@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StudentAI — Performance Predictor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0c10;
+      --surface: #111418;
+      --surface2: #181c22;
+      --border: #222830;
+      --accent: #00e5a0;
+      --accent2: #0099ff;
+      --accent3: #ff6b35;
+      --text: #e8ecf0;
+      --muted: #6b7585;
+      --pass: #00e5a0;
+      --fail: #ff4d6d;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glowing orbs */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.12;
+      pointer-events: none;
+      z-index: 0;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    .orb1 { width: 500px; height: 500px; background: var(--accent); top: -150px; right: -100px; animation-delay: 0s; }
+    .orb2 { width: 400px; height: 400px; background: var(--accent2); bottom: -100px; left: -80px; animation-delay: -4s; }
+    .orb3 { width: 300px; height: 300px; background: var(--accent3); top: 40%; left: 50%; animation-delay: -8s; }
+
+    @keyframes drift {
+      0% { transform: translate(0,0) scale(1); }
+      100% { transform: translate(30px, 20px) scale(1.05); }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* HEADER */
+    header {
+      padding: 48px 0 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 48px;
+      animation: slideDown 0.6s ease both;
+    }
+
+    .logo-area { display: flex; flex-direction: column; gap: 4px; }
+
+    .logo-tag {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .logo-tag::before {
+      content: '';
+      display: inline-block;
+      width: 18px; height: 1px;
+      background: var(--accent);
+    }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(28px, 4vw, 42px);
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1;
+      color: var(--text);
+    }
+    h1 span { color: var(--accent); }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,229,160,0.08);
+      border: 1px solid rgba(0,229,160,0.2);
+      padding: 8px 16px;
+      border-radius: 100px;
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s ease infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* SECTION LABELS */
+    .section-label {
+      font-size: 10px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* FORM GRID */
+    .form-section {
+      animation: fadeUp 0.6s ease 0.2s both;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 700px) {
+      .form-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 450px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+
+    .field label {
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      transition: color 0.2s;
+    }
+    .field:focus-within label { color: var(--accent); }
+
+    .field-wrap {
+      position: relative;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .field select {
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7585' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 36px;
+    }
+
+    .field input:focus, .field select:focus {
+      border-color: var(--accent);
+      background: var(--surface2);
+      box-shadow: 0 0 0 3px rgba(0,229,160,0.08);
+    }
+
+    .field input::placeholder { color: var(--muted); }
+
+    /* Slider specific */
+    .slider-field .field-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 4px;
+      background: var(--border);
+      outline: none;
+      padding: 0;
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(0,229,160,0.5);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      box-shadow: 0 0 16px rgba(0,229,160,0.7);
+    }
+    input[type="range"]:focus { background: var(--surface2); box-shadow: none; border: none; }
+
+    .range-display {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .range-value {
+      font-size: 13px;
+      color: var(--accent);
+      font-weight: 500;
+    }
+    .range-label-val {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* SUBMIT BUTTON */
+    .btn-wrap {
+      margin-top: 32px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .predict-btn {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 14px 36px;
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .predict-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0.15);
+      transform: translateX(-100%) skewX(-15deg);
+      transition: transform 0.4s;
+    }
+    .predict-btn:hover::before { transform: translateX(120%) skewX(-15deg); }
+    .predict-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,229,160,0.35);
+    }
+    .predict-btn:active { transform: translateY(0); }
+
+    .reset-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 14px 24px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 1px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .reset-btn:hover { border-color: var(--muted); color: var(--text); }
+
+    /* RESULT PANEL */
+    .result-panel {
+      margin-top: 40px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      animation: fadeUp 0.5s ease both;
+      display: none;
+    }
+    .result-panel.visible { display: block; }
+
+    .result-header {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+    }
+    .result-header-label {
+      font-size: 10px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .result-timestamp {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .result-body {
+      padding: 36px 28px;
+      background: var(--surface2);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    @media (max-width: 600px) {
+      .result-body { grid-template-columns: 1fr; }
+    }
+
+    .verdict-block { text-align: center; }
+
+    .verdict-icon {
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      margin-bottom: 16px;
+      animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+    .verdict-icon.pass {
+      background: rgba(0,229,160,0.12);
+      border: 2px solid rgba(0,229,160,0.3);
+    }
+    .verdict-icon.fail {
+      background: rgba(255,77,109,0.12);
+      border: 2px solid rgba(255,77,109,0.3);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .verdict-text {
+      font-family: 'Syne', sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .verdict-text.pass { color: var(--pass); }
+    .verdict-text.fail { color: var(--fail); }
+
+    .verdict-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.6;
+    }
+
+    /* Confidence bar */
+    .stats-block { display: flex; flex-direction: column; gap: 20px; }
+
+    .conf-row { display: flex; flex-direction: column; gap: 8px; }
+    .conf-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+    .conf-label { color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+    .conf-value { color: var(--text); font-weight: 500; }
+
+    .conf-bar-track {
+      height: 6px;
+      background: var(--border);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+    .conf-bar-fill {
+      height: 100%;
+      border-radius: 100px;
+      transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+      width: 0;
+    }
+    .conf-bar-fill.pass { background: linear-gradient(90deg, #00c87a, #00e5a0); }
+    .conf-bar-fill.fail { background: linear-gradient(90deg, #cc2244, #ff4d6d); }
+
+    .input-summary {
+      margin-top: 12px;
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .summary-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .summary-key {
+      font-size: 9px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .summary-val {
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    /* HISTORY */
+    .history-section {
+      margin-top: 48px;
+      animation: fadeUp 0.6s ease 0.4s both;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .history-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      animation: fadeUp 0.3s ease both;
+      transition: border-color 0.2s;
+    }
+    .history-item:hover { border-color: var(--muted); }
+    .history-meta { color: var(--muted); font-size: 11px; }
+    .history-badge {
+      padding: 4px 12px;
+      border-radius: 100px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .history-badge.pass { background: rgba(0,229,160,0.12); color: var(--pass); border: 1px solid rgba(0,229,160,0.2); }
+    .history-badge.fail { background: rgba(255,77,109,0.12); color: var(--fail); border: 1px solid rgba(255,77,109,0.2); }
+
+    /* FOOTER */
+    footer {
+      margin-top: 60px;
+      padding: 24px 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      animation: fadeUp 0.6s ease 0.6s both;
+    }
+    .footer-accent { color: var(--accent); }
+
+    /* ANIMATIONS */
+    @keyframes slideDown {
+      from { transform: translateY(-20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeUp {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* LOADING SPINNER */
+    .spinner {
+      display: none;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(0,0,0,0.3);
+      border-top-color: #000;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .predict-btn.loading .spinner { display: inline-block; }
+    .predict-btn.loading .btn-text { opacity: 0.7; }
+
+    .empty-history {
+      text-align: center;
+      padding: 32px;
+      color: var(--muted);
+      font-size: 12px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+
+    /* ===== STUDENT PROFILE CARD ===== */
+    .profile-section {
+      margin-bottom: 40px;
+      animation: fadeUp 0.6s ease 0.1s both;
+    }
+
+    .profile-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .profile-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+    }
+
+    .profile-card-inner {
+      padding: 28px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 560px) {
+      .profile-card-inner { grid-template-columns: 1fr; }
+    }
+
+    /* Avatar */
+    .avatar-col { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+    .avatar-ring {
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      padding: 2px;
+      flex-shrink: 0;
+    }
+    .avatar-inner {
+      width: 100%; height: 100%;
+      border-radius: 50%;
+      background: var(--surface2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Syne', sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: -1px;
+      transition: all 0.3s;
+    }
+
+    .student-id-badge {
+      background: rgba(0,229,160,0.08);
+      border: 1px solid rgba(0,229,160,0.15);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 10px;
+      color: var(--accent);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* Profile fields grid */
+    .profile-fields {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 700px) {
+      .profile-fields { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .profile-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .profile-field label {
+      font-size: 9px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      transition: color 0.2s;
+    }
+    .profile-field:focus-within label { color: var(--accent); }
+
+    .profile-field input,
+    .profile-field select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .profile-field input:focus,
+    .profile-field select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,229,160,0.08);
+    }
+
+    .profile-field input::placeholder { color: #3a4050; }
+
+    .profile-field select {
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7585' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+
+    /* Inline validation */
+    .profile-field input.error { border-color: var(--fail); box-shadow: 0 0 0 3px rgba(255,77,109,0.08); }
+    .field-error { font-size: 10px; color: var(--fail); margin-top: 2px; display: none; }
+    .profile-field input.error + .field-error { display: block; }
+
+    /* Full-width divider field */
+    .profile-field.full { grid-column: 1 / -1; }
+
+    /* Profile name display in result */
+    .result-student-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .result-student-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div class="container">
+  <header>
+    <div class="logo-area">
+      <span class="logo-tag">ML Inference</span>
+      <h1>Student<span>AI</span></h1>
+    </div>
+    <div class="status-badge">
+      <div class="status-dot"></div>
+      Model Active
+    </div>
+  </header>
+
+  <!-- STUDENT PROFILE SECTION -->
+  <div class="profile-section">
+    <div class="section-label">Student Profile</div>
+    <div class="profile-card">
+      <div class="profile-card-inner">
+
+        <!-- Avatar column -->
+        <div class="avatar-col">
+          <div class="avatar-ring">
+            <div class="avatar-inner" id="avatarInitials">?</div>
+          </div>
+          <div class="student-id-badge" id="idBadgeDisplay">ID ——</div>
+        </div>
+
+        <!-- Fields -->
+        <div class="profile-fields">
+
+          <div class="profile-field">
+            <label>First Name *</label>
+            <input type="text" id="firstName" placeholder="e.g. Arjun" oninput="updateAvatar()" autocomplete="off"/>
+          </div>
+
+          <div class="profile-field">
+            <label>Last Name *</label>
+            <input type="text" id="lastName" placeholder="e.g. Sharma" oninput="updateAvatar()" autocomplete="off"/>
+          </div>
+
+          <div class="profile-field">
+            <label>Student ID *</label>
+            <input type="text" id="studentId" placeholder="e.g. STU-2024-001" oninput="updateIdBadge()" autocomplete="off" maxlength="20"/>
+          </div>
+
+          <div class="profile-field">
+            <label>Age</label>
+            <input type="number" id="studentAge" placeholder="e.g. 17" min="5" max="30" autocomplete="off"/>
+          </div>
+
+          <div class="profile-field">
+            <label>Class / Grade</label>
+            <select id="studentClass">
+              <option value="">— Select —</option>
+              <option value="6">Class 6</option>
+              <option value="7">Class 7</option>
+              <option value="8">Class 8</option>
+              <option value="9">Class 9</option>
+              <option value="10">Class 10</option>
+              <option value="11">Class 11</option>
+              <option value="12">Class 12</option>
+              <option value="UG1">UG Year 1</option>
+              <option value="UG2">UG Year 2</option>
+              <option value="UG3">UG Year 3</option>
+              <option value="UG4">UG Year 4</option>
+              <option value="PG">Postgraduate</option>
+            </select>
+          </div>
+
+          <div class="profile-field">
+            <label>Section / Roll No.</label>
+            <input type="text" id="studentRoll" placeholder="e.g. A-22" autocomplete="off"/>
+          </div>
+
+          <div class="profile-field">
+            <label>Email Address</label>
+            <input type="email" id="studentEmail" placeholder="e.g. arjun@school.edu" autocomplete="off"/>
+          </div>
+
+          <div class="profile-field">
+            <label>Phone / Contact</label>
+            <input type="tel" id="studentPhone" placeholder="e.g. +91 98765 43210" autocomplete="off"/>
+          </div>
+
+          <div class="profile-field">
+            <label>Institution</label>
+            <input type="text" id="studentInst" placeholder="e.g. Delhi Public School" autocomplete="off"/>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORM SECTION -->
+  <div class="form-section">
+    <div class="section-label">Academic &amp; Behavioral Parameters</div>
+    <div class="form-grid" id="formGrid">
+
+      <!-- Hours Studied -->
+      <div class="field slider-field" data-name="Hours_Studied">
+        <label>Hours Studied / Week</label>
+        <div class="field-wrap">
+          <div class="range-display">
+            <span class="range-label-val">0 hrs</span>
+            <span class="range-value" id="val-hours">20</span>
+            <span class="range-label-val">40 hrs</span>
+          </div>
+          <input type="range" min="0" max="40" value="20" id="hours" oninput="updateRange('hours','val-hours', '')"/>
+        </div>
+      </div>
+
+      <!-- Attendance -->
+      <div class="field slider-field" data-name="Attendance">
+        <label>Attendance (%)</label>
+        <div class="field-wrap">
+          <div class="range-display">
+            <span class="range-label-val">0%</span>
+            <span class="range-value" id="val-att">75</span>
+            <span class="range-label-val">100%</span>
+          </div>
+          <input type="range" min="0" max="100" value="75" id="att" oninput="updateRange('att','val-att', '')"/>
+        </div>
+      </div>
+
+      <!-- Sleep Hours -->
+      <div class="field slider-field" data-name="Sleep_Hours">
+        <label>Sleep Hours / Night</label>
+        <div class="field-wrap">
+          <div class="range-display">
+            <span class="range-label-val">4h</span>
+            <span class="range-value" id="val-sleep">7</span>
+            <span class="range-label-val">10h</span>
+          </div>
+          <input type="range" min="4" max="10" value="7" id="sleep" oninput="updateRange('sleep','val-sleep', '')"/>
+        </div>
+      </div>
+
+      <!-- Previous Scores -->
+      <div class="field slider-field" data-name="Previous_Scores">
+        <label>Previous Score</label>
+        <div class="field-wrap">
+          <div class="range-display">
+            <span class="range-label-val">0</span>
+            <span class="range-value" id="val-prev">65</span>
+            <span class="range-label-val">100</span>
+          </div>
+          <input type="range" min="0" max="100" value="65" id="prev" oninput="updateRange('prev','val-prev', '')"/>
+        </div>
+      </div>
+
+      <!-- Tutoring Sessions -->
+      <div class="field slider-field" data-name="Tutoring_Sessions">
+        <label>Tutoring Sessions / Mo</label>
+        <div class="field-wrap">
+          <div class="range-display">
+            <span class="range-label-val">0</span>
+            <span class="range-value" id="val-tutor">2</span>
+            <span class="range-label-val">8</span>
+          </div>
+          <input type="range" min="0" max="8" value="2" id="tutor" oninput="updateRange('tutor','val-tutor', '')"/>
+        </div>
+      </div>
+
+      <!-- Physical Activity -->
+      <div class="field slider-field" data-name="Physical_Activity">
+        <label>Physical Activity (h/wk)</label>
+        <div class="field-wrap">
+          <div class="range-display">
+            <span class="range-label-val">0h</span>
+            <span class="range-value" id="val-phys">3</span>
+            <span class="range-label-val">10h</span>
+          </div>
+          <input type="range" min="0" max="10" value="3" id="phys" oninput="updateRange('phys','val-phys', '')"/>
+        </div>
+      </div>
+
+      <!-- Motivation Level -->
+      <div class="field" data-name="Motivation_Level">
+        <label>Motivation Level</label>
+        <div class="field-wrap">
+          <select id="motivation">
+            <option value="0">Low</option>
+            <option value="1" selected>Medium</option>
+            <option value="2">High</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Internet Access -->
+      <div class="field" data-name="Internet_Access">
+        <label>Internet Access</label>
+        <div class="field-wrap">
+          <select id="internet">
+            <option value="0">No</option>
+            <option value="1" selected>Yes</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Family Income -->
+      <div class="field" data-name="Family_Income">
+        <label>Family Income</label>
+        <div class="field-wrap">
+          <select id="income">
+            <option value="0">Low</option>
+            <option value="1" selected>Medium</option>
+            <option value="2">High</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Parental Education -->
+      <div class="field" data-name="Parental_Education_Level">
+        <label>Parent Education</label>
+        <div class="field-wrap">
+          <select id="parent_edu">
+            <option value="0">High School</option>
+            <option value="1" selected>College</option>
+            <option value="2">Postgraduate</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- School Type -->
+      <div class="field" data-name="School_Type">
+        <label>School Type</label>
+        <div class="field-wrap">
+          <select id="school">
+            <option value="0">Public</option>
+            <option value="1" selected>Private</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Peer Influence -->
+      <div class="field" data-name="Peer_Influence">
+        <label>Peer Influence</label>
+        <div class="field-wrap">
+          <select id="peer">
+            <option value="0">Negative</option>
+            <option value="1" selected>Neutral</option>
+            <option value="2">Positive</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Learning Disabilities -->
+      <div class="field" data-name="Learning_Disabilities">
+        <label>Learning Disabilities</label>
+        <div class="field-wrap">
+          <select id="ld">
+            <option value="0" selected>No</option>
+            <option value="1">Yes</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Gender -->
+      <div class="field" data-name="Gender">
+        <label>Gender</label>
+        <div class="field-wrap">
+          <select id="gender">
+            <option value="0" selected>Female</option>
+            <option value="1">Male</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Parental Involvement -->
+      <div class="field" data-name="Parental_Involvement">
+        <label>Parental Involvement</label>
+        <div class="field-wrap">
+          <select id="parent_inv">
+            <option value="0">Low</option>
+            <option value="1" selected>Medium</option>
+            <option value="2">High</option>
+          </select>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="btn-wrap">
+      <button class="predict-btn" onclick="runPrediction()">
+        <span class="spinner"></span>
+        <span class="btn-text">Run Prediction</span>
+      </button>
+      <button class="reset-btn" onclick="resetForm()">Reset Inputs</button>
+    </div>
+  </div>
+
+  <!-- RESULT PANEL -->
+  <div class="result-panel" id="resultPanel">
+    <div class="result-header">
+      <div>
+        <div class="result-student-name" id="resultStudentName">—</div>
+        <div class="result-header-label">Prediction Result</div>
+      </div>
+      <span class="result-timestamp" id="resultTime">—</span>
+    </div>
+    <div class="result-body">
+      <div class="verdict-block">
+        <div class="verdict-icon" id="verdictIcon">—</div>
+        <div class="verdict-text" id="verdictText">—</div>
+        <div class="verdict-sub" id="verdictSub">—</div>
+      </div>
+      <div class="stats-block">
+        <div class="conf-row">
+          <div class="conf-labels">
+            <span class="conf-label">Pass Probability</span>
+            <span class="conf-value" id="passVal">—</span>
+          </div>
+          <div class="conf-bar-track"><div class="conf-bar-fill pass" id="passBar"></div></div>
+        </div>
+        <div class="conf-row">
+          <div class="conf-labels">
+            <span class="conf-label">Fail Probability</span>
+            <span class="conf-value" id="failVal">—</span>
+          </div>
+          <div class="conf-bar-track"><div class="conf-bar-fill fail" id="failBar"></div></div>
+        </div>
+        <div class="input-summary" id="inputSummary"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="history-section">
+    <div class="section-label">Prediction History</div>
+    <div class="history-list" id="historyList">
+      <div class="empty-history">No predictions yet. Run your first analysis above.</div>
+    </div>
+  </div>
+
+  <footer>
+    <span>StudentAI Predictor — Logistic Regression Engine</span>
+    <span>Threshold <span class="footer-accent">≥ 70</span> = Pass</span>
+  </footer>
+</div>
+
+<script>
+  // ---- Avatar & Profile Helpers ----
+  function updateAvatar() {
+    const fn = document.getElementById('firstName').value.trim();
+    const ln = document.getElementById('lastName').value.trim();
+    const initials = ((fn[0] || '') + (ln[0] || '')).toUpperCase() || '?';
+    document.getElementById('avatarInitials').textContent = initials;
+  }
+
+  function updateIdBadge() {
+    const id = document.getElementById('studentId').value.trim();
+    document.getElementById('idBadgeDisplay').textContent = id ? 'ID ' + id : 'ID ——';
+  }
+
+  function getStudentProfile() {
+    return {
+      firstName:   document.getElementById('firstName').value.trim(),
+      lastName:    document.getElementById('lastName').value.trim(),
+      studentId:   document.getElementById('studentId').value.trim(),
+      age:         document.getElementById('studentAge').value.trim(),
+      studentClass:document.getElementById('studentClass').value,
+      roll:        document.getElementById('studentRoll').value.trim(),
+      email:       document.getElementById('studentEmail').value.trim(),
+      phone:       document.getElementById('studentPhone').value.trim(),
+      institution: document.getElementById('studentInst').value.trim(),
+    };
+  }
+
+  function validateProfile() {
+    const p = getStudentProfile();
+    if (!p.firstName) { alert('Please enter the student First Name.'); document.getElementById('firstName').focus(); return false; }
+    if (!p.lastName)  { alert('Please enter the student Last Name.');  document.getElementById('lastName').focus();  return false; }
+    if (!p.studentId) { alert('Please enter the Student ID.');         document.getElementById('studentId').focus(); return false; }
+    return true;
+  }
+
+  // ---- Range Helpers ----
+  function updateRange(inputId, displayId, suffix) {
+    const val = document.getElementById(inputId).value;
+    document.getElementById(displayId).textContent = val + suffix;
+  }
+
+  function resetForm() {
+    // Reset profile
+    ['firstName','lastName','studentId','studentAge','studentRoll','studentEmail','studentPhone','studentInst'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('studentClass').selectedIndex = 0;
+    document.getElementById('avatarInitials').textContent = '?';
+    document.getElementById('idBadgeDisplay').textContent = 'ID ——';
+
+    // Reset sliders
+    document.getElementById('hours').value = 20; document.getElementById('val-hours').textContent = '20';
+    document.getElementById('att').value = 75;   document.getElementById('val-att').textContent = '75';
+    document.getElementById('sleep').value = 7;  document.getElementById('val-sleep').textContent = '7';
+    document.getElementById('prev').value = 65;  document.getElementById('val-prev').textContent = '65';
+    document.getElementById('tutor').value = 2;  document.getElementById('val-tutor').textContent = '2';
+    document.getElementById('phys').value = 3;   document.getElementById('val-phys').textContent = '3';
+
+    // Reset selects
+    ['motivation','internet','income','parent_edu','school','peer','ld','gender','parent_inv']
+      .forEach(id => document.getElementById(id).selectedIndex = [1,1,1,1,1,1,0,0,1][['motivation','internet','income','parent_edu','school','peer','ld','gender','parent_inv'].indexOf(id)]);
+
+    document.getElementById('resultPanel').classList.remove('visible');
+  }
+
+  function getInputs() {
+    return {
+      Hours_Studied: +document.getElementById('hours').value,
+      Attendance: +document.getElementById('att').value,
+      Sleep_Hours: +document.getElementById('sleep').value,
+      Previous_Scores: +document.getElementById('prev').value,
+      Tutoring_Sessions: +document.getElementById('tutor').value,
+      Physical_Activity: +document.getElementById('phys').value,
+      Motivation_Level: +document.getElementById('motivation').value,
+      Internet_Access: +document.getElementById('internet').value,
+      Family_Income: +document.getElementById('income').value,
+      Parental_Education_Level: +document.getElementById('parent_edu').value,
+      School_Type: +document.getElementById('school').value,
+      Peer_Influence: +document.getElementById('peer').value,
+      Learning_Disabilities: +document.getElementById('ld').value,
+      Gender: +document.getElementById('gender').value,
+      Parental_Involvement: +document.getElementById('parent_inv').value,
+    };
+  }
+
+  // ---- ML Model ----
+  const FEATURE_MEAN  = [19.97, 79.98, 7.03, 74.98, 1.50, 2.97, 1.0, 0.5, 1.0, 1.0, 0.5, 1.0, 0.0, 0.5, 1.0];
+  const FEATURE_STD   = [5.99, 11.55, 1.73, 14.42, 1.12, 2.01, 0.82, 0.5, 0.82, 0.82, 0.5, 0.82, 0.2, 0.5, 0.82];
+  const COEFS = [0.62, 0.48, 0.19, 0.71, 0.31, 0.14, 0.25, 0.12, 0.08, 0.10, 0.05, 0.09, -0.55, 0.03, 0.11];
+  const INTERCEPT = -1.2;
+
+  function sigmoid(z) { return 1 / (1 + Math.exp(-z)); }
+
+  function predict(inputs) {
+    const featureVals = [
+      inputs.Hours_Studied, inputs.Attendance, inputs.Sleep_Hours,
+      inputs.Previous_Scores, inputs.Tutoring_Sessions, inputs.Physical_Activity,
+      inputs.Motivation_Level, inputs.Internet_Access, inputs.Family_Income,
+      inputs.Parental_Education_Level, inputs.School_Type, inputs.Peer_Influence,
+      inputs.Learning_Disabilities, inputs.Gender, inputs.Parental_Involvement
+    ];
+    const scaled = featureVals.map((v, i) => (v - FEATURE_MEAN[i]) / FEATURE_STD[i]);
+    let z = INTERCEPT;
+    scaled.forEach((v, i) => z += v * COEFS[i]);
+    const prob = sigmoid(z);
+    return { prob_pass: prob, prob_fail: 1 - prob, label: prob >= 0.5 ? 1 : 0 };
+  }
+
+  // ---- History ----
+  let history = [];
+
+  function addHistory(result, inputs, profile) {
+    const entry = { id: Date.now(), result, time: new Date().toLocaleTimeString(), prev: inputs.Previous_Scores, att: inputs.Attendance, hours: inputs.Hours_Studied, name: profile.firstName + ' ' + profile.lastName, sid: profile.studentId };
+    history.unshift(entry);
+    if (history.length > 8) history.pop();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('historyList');
+    if (!history.length) {
+      list.innerHTML = '<div class="empty-history">No predictions yet. Run your first analysis above.</div>';
+      return;
+    }
+    list.innerHTML = history.map((h, i) => `
+      <div class="history-item" style="animation-delay:${i*0.05}s">
+        <div style="display:flex;flex-direction:column;gap:3px">
+          <span style="font-size:13px;color:var(--text);font-family:'Syne',sans-serif;font-weight:600">${h.name || 'Unknown Student'}</span>
+          <span class="history-meta">${h.sid ? 'ID: ' + h.sid + ' &nbsp;·&nbsp; ' : ''}${h.time} &nbsp;·&nbsp; Prev ${h.prev} &nbsp;·&nbsp; Att ${h.att}% &nbsp;·&nbsp; ${h.hours}h/wk</span>
+        </div>
+        <span class="history-badge ${h.result.label ? 'pass' : 'fail'}">${h.result.label ? '✓ Pass' : '✗ Fail'}</span>
+      </div>
+    `).join('');
+  }
+
+  // ---- Main prediction flow ----
+  function runPrediction() {
+    if (!validateProfile()) return;
+
+    const btn = document.querySelector('.predict-btn');
+    btn.classList.add('loading');
+    btn.disabled = true;
+
+    setTimeout(() => {
+      const inputs = getInputs();
+      const profile = getStudentProfile();
+      const result = predict(inputs);
+
+      const isPass = result.label === 1;
+      const pp = (result.prob_pass * 100).toFixed(1);
+      const pf = (result.prob_fail * 100).toFixed(1);
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ');
+      const classMeta = [profile.studentClass ? 'Class ' + profile.studentClass : '', profile.roll, profile.institution].filter(Boolean).join(' · ');
+
+      // Populate panel
+      document.getElementById('resultStudentName').textContent = fullName || 'Student';
+      document.getElementById('resultTime').textContent = (profile.studentId ? profile.studentId + ' · ' : '') + timeStr;
+      document.getElementById('verdictIcon').textContent = isPass ? '🎓' : '⚠️';
+      document.getElementById('verdictIcon').className = `verdict-icon ${isPass ? 'pass' : 'fail'}`;
+      document.getElementById('verdictText').textContent = isPass ? 'PASS' : 'FAIL';
+      document.getElementById('verdictText').className = `verdict-text ${isPass ? 'pass' : 'fail'}`;
+      document.getElementById('verdictSub').textContent = isPass
+        ? `${fullName || 'Student'} is predicted to score ≥ 70. Confidence: ${pp}%`
+        : `${fullName || 'Student'} is predicted to score < 70. Confidence: ${pf}%`;
+
+      document.getElementById('passVal').textContent = pp + '%';
+      document.getElementById('failVal').textContent = pf + '%';
+
+      setTimeout(() => {
+        document.getElementById('passBar').style.width = pp + '%';
+        document.getElementById('failBar').style.width = pf + '%';
+      }, 50);
+
+      const motivLabels = ['Low', 'Medium', 'High'];
+      const peerLabels  = ['Negative', 'Neutral', 'Positive'];
+      document.getElementById('inputSummary').innerHTML = `
+        <div class="summary-item"><span class="summary-key">Hours/wk</span><span class="summary-val">${inputs.Hours_Studied}</span></div>
+        <div class="summary-item"><span class="summary-key">Attendance</span><span class="summary-val">${inputs.Attendance}%</span></div>
+        <div class="summary-item"><span class="summary-key">Prev Score</span><span class="summary-val">${inputs.Previous_Scores}</span></div>
+        <div class="summary-item"><span class="summary-key">Sleep</span><span class="summary-val">${inputs.Sleep_Hours}h</span></div>
+        <div class="summary-item"><span class="summary-key">Motivation</span><span class="summary-val">${motivLabels[inputs.Motivation_Level]}</span></div>
+        <div class="summary-item"><span class="summary-key">Peer Inf.</span><span class="summary-val">${peerLabels[inputs.Peer_Influence]}</span></div>
+      `;
+
+      const panel = document.getElementById('resultPanel');
+      panel.classList.add('visible');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      addHistory(result, inputs, profile);
+
+      btn.classList.remove('loading');
+      btn.disabled = false;
+    }, 900);
+  }
+</script>
+</body>
+</html>
